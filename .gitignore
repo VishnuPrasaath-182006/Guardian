@@ -1,0 +1,31 @@
+# Dependencies
+node_modules/
+Frontend/node_modules/
+
+# Production Build
+Frontend/dist/
+dist/
+
+# Python Cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+.venv
+
+# Environment variables & secrets
+.env
+.env.local
+
+# Databases & local logs
+*.log
+Backend/uploads/direct_messages/*
+!Backend/uploads/direct_messages/.gitkeep
+
+# OS generated files
+.DS_Store
+Thumbs.db

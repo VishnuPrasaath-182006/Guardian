@@ -1,23 +1,28 @@
 from Schema.model import User, UserRole
-from passlib.context import CryptContext
 from datetime import datetime, timezone
 from db.db import User_DAO
 from sqlalchemy.orm import Session
 import hashlib
+import os
 
-pwd_context = CryptContext(
-    schemes=["bcrypt"],
-    deprecated="auto"
-)
-
-def normalize_password(password: str) -> str:
-    return hashlib.sha256(password.encode("utf-8")).hexdigest()
+try:
+    import bcrypt
+except ImportError:
+    bcrypt = None
 
 def hash_password(password: str) -> str:
-    return pwd_context.hash(normalize_password(password))
+    if bcrypt:
+        salt = bcrypt.gensalt()
+        return bcrypt.hashpw(password.encode("utf-8"), salt).decode("utf-8")
+    return hashlib.sha256(password.encode("utf-8")).hexdigest()
 
 def verify_password(password: str, hashed: str) -> bool:
-    return pwd_context.verify(normalize_password(password), hashed)
+    if bcrypt and hashed.startswith("$2"):
+        try:
+            return bcrypt.checkpw(password.encode("utf-8"), hashed.encode("utf-8"))
+        except Exception:
+            return False
+    return hashlib.sha256(password.encode("utf-8")).hexdigest() == hashed
 
 class Authenticator:
 

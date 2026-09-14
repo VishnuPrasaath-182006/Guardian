@@ -1,0 +1,295 @@
+{
+  "34": [
+    {
+      "section": "120B",
+      "description": "Acts done by several persons in furtherance of common intention may also involve criminal conspiracy",
+      "risk": "High"
+    }
+  ],
+  "107": [
+    {
+      "section": "120B",
+      "description": "Abetment by multiple people may amount to criminal conspiracy",
+      "risk": "High"
+    }
+  ],
+  "109": [
+    {
+      "section": "107",
+      "description": "Abetment overlaps if instigation involves abetment of another offence",
+      "risk": "Medium"
+    }
+  ],
+  "120B": [],
+  "141": [
+    {
+      "section": "143",
+      "description": "Unlawful assembly may overlap with formation of unlawful gathering",
+      "risk": "Medium"
+    }
+  ],
+  "143": [
+    {
+      "section": "146",
+      "description": "If violence is used, it may amount to rioting",
+      "risk": "High"
+    }
+  ],
+  "146": [],
+  "147": [
+    {
+      "section": "148",
+      "description": "Rioting may overlap with rioting using deadly weapons",
+      "risk": "High"
+    }
+  ],
+  "148": [],
+  "149": [
+    {
+      "section": "34",
+      "description": "Common intention in an unlawful assembly overlaps",
+      "risk": "High"
+    }
+  ],
+  "153A": [],
+  "166": [
+    {
+      "section": "217",
+      "description": "Public servant disobeying law to save a person overlaps",
+      "risk": "Medium"
+    }
+  ],
+  "174": [],
+  "177": [],
+  "186": [
+    {
+      "section": "188",
+      "description": "Obstructing a public servant may overlap with disobedience to lawful order",
+      "risk": "Medium"
+    },
+    {
+      "section": "280",
+      "description": "Obstruction during rash or negligent riding may also apply",
+      "risk": "Medium"
+    }
+  ],
+  "188": [],
+  "191": [
+    {
+      "section": "192",
+      "description": "Giving false evidence overlaps with fabricating false evidence",
+      "risk": "High"
+    }
+  ],
+  "201": [],
+  "211": [],
+  "217": [],
+  "221": [],
+  "268": [],
+  "277": [],
+  "279": [
+    {
+      "section": "304A",
+      "description": "Rash driving causing death may amount to death by negligence",
+      "risk": "High"
+    }
+  ],
+  "280": [
+    {
+      "section": "304A",
+      "description": "Rash riding causing death overlaps with death by negligence",
+      "risk": "High"
+    }
+  ],
+  "283": [],
+  "294": [
+    {
+      "section": "509",
+      "description": "Obscene acts may also insult the modesty of a woman",
+      "risk": "Medium"
+    }
+  ],
+  "302": [
+    {
+      "section": "304",
+      "description": "If intention to kill is unclear, may be culpable homicide not amounting to murder",
+      "risk": "High"
+    }
+  ],
+  "304A": [],
+  "307": [],
+  "309": [],
+  "313": [],
+  "323": [
+    {
+      "section": "324",
+      "description": "Use of dangerous weapon causing hurt",
+      "risk": "High"
+    },
+    {
+      "section": "325",
+      "description": "If hurt is grievous",
+      "risk": "High"
+    }
+  ],
+  "324": [
+    {
+      "section": "325",
+      "description": "Hurt caused may be grievous depending on injury",
+      "risk": "High"
+    }
+  ],
+  "325": [
+    {
+      "section": "326",
+      "description": "Grievous hurt with weapon may fall under 326",
+      "risk": "High"
+    }
+  ],
+  "326": [],
+  "339": [
+    {
+      "section": "341",
+      "description": "Wrongful restraint may also fall under wrongful confinement",
+      "risk": "Medium"
+    }
+  ],
+  "341": [],
+  "342": [],
+  "351": [
+    {
+      "section": "352",
+      "description": "Assault causing hurt overlaps with Section 352",
+      "risk": "Medium"
+    }
+  ],
+  "352": [],
+  "354": [
+    {
+      "section": "354A",
+      "description": "Assault with sexual harassment overlaps",
+      "risk": "High"
+    },
+    {
+      "section": "509",
+      "description": "Non-physical insult to modesty may overlap with 509",
+      "risk": "Medium"
+    }
+  ],
+  "354A": [
+    {
+      "section": "354",
+      "description": "Sexual harassment with physical assault overlaps 354",
+      "risk": "High"
+    },
+    {
+      "section": "509",
+      "description": "Verbal sexual harassment may overlap with 509",
+      "risk": "Medium"
+    }
+  ],
+  "363": [
+    {
+      "section": "366",
+      "description": "Kidnapping to compel marriage overlaps",
+      "risk": "High"
+    }
+  ],
+  "366": [
+    {
+      "section": "370",
+      "description": "Trafficking if exploitation involved",
+      "risk": "High"
+    }
+  ],
+  "370": [],
+  "375": [
+    {
+      "section": "376",
+      "description": "Rape punishment section",
+      "risk": "High"
+    }
+  ],
+  "376": [],
+  "378": [
+    {
+      "section": "379",
+      "description": "Theft punishment overlaps with 379",
+      "risk": "Medium"
+    }
+  ],
+  "379": [],
+  "383": [
+    {
+      "section": "384",
+      "description": "Extortion punishment",
+      "risk": "Medium"
+    }
+  ],
+  "384": [],
+  "392": [],
+  "406": [
+    {
+      "section": "420",
+      "description": "Criminal breach of trust may involve cheating",
+      "risk": "Medium"
+    }
+  ],
+  "415": [
+    {
+      "section": "420",
+      "description": "Cheating overlaps with Section 420",
+      "risk": "Medium"
+    }
+  ],
+  "420": [],
+  "441": [
+    {
+      "section": "447",
+      "description": "Trespass leading to offence",
+      "risk": "Medium"
+    }
+  ],
+  "447": [],
+  "468": [
+    {
+      "section": "471",
+      "description": "Using forged document as genuine overlaps",
+      "risk": "Medium"
+    }
+  ],
+  "471": [],
+  "498A": [],
+  "504": [
+    {
+      "section": "506",
+      "description": "Intentional insult may also amount to criminal intimidation",
+      "risk": "Medium"
+    }
+  ],
+  "506": [],
+  "509": [
+    {
+      "section": "354",
+      "description": "Physical harassment may overlap with 354",
+      "risk": "High"
+    },
+    {
+      "section": "354A",
+      "description": "Verbal sexual harassment may overlap with 354A",
+      "risk": "Medium"
+    },
+    {
+      "section": "294",
+      "description": "Obscene acts in public may also overlap",
+      "risk": "Medium"
+    }
+  ],
+  "511": [
+    {
+      "section": "307",
+      "description": "Attempting offences may overlap with attempt to murder depending on facts",
+      "risk": "High"
+    }
+  ]
+}
