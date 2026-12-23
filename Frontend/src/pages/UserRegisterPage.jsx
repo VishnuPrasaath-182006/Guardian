@@ -52,7 +52,7 @@ const UserRegisterPage = () => {
       });
       navigate('/advocates');
     } catch (err) {
-      setError('Registration error. Please try again.');
+      setError(err?.message || 'Registration error. Please try again.');
     } finally {
       setLoading(false);
     }

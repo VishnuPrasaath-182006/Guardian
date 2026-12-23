@@ -31,7 +31,7 @@ const SignInPage = () => {
         navigate('/profile/user');
       }
     } catch (err) {
-      setError('Authentication failed. Please check your credentials.');
+      setError(err?.message || 'Invalid email/phone or password. Please create an account first.');
     } finally {
       setLoading(false);
     }

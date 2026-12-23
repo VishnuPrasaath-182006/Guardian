@@ -714,73 +714,61 @@ export const formatProperName = (raw) => {
 export const authService = {
   login: async (email, password, requestedRole = '') => {
     const roleNormalized = requestedRole.toLowerCase() === 'advocate' ? 'Advocate' : (requestedRole.toLowerCase() === 'user' ? 'User' : '');
+    const identifier = String(email || '').trim();
+
+    if (!identifier || !password) {
+      throw new Error('Please enter both your email/phone and password.');
+    }
 
     try {
-      const response = await apiClient.post('/auth/login', { email, password });
-      if (response.data) {
+      const response = await apiClient.post('/auth/login', {
+        email: identifier,
+        password,
+        role: roleNormalized || undefined
+      });
+      if (response.data && (response.data.token || response.data.access_token)) {
         const userObj = {
           ...response.data,
-          role: roleNormalized || response.data.role || 'User',
-          name: response.data.name || formatProperName(email)
+          role: response.data.role || roleNormalized || 'User',
+          name: response.data.name || formatProperName(identifier)
         };
         setStoredUser(userObj);
         return userObj;
       }
+      throw new Error('Invalid email or password. Please create an account first.');
     } catch (err) {
-      console.warn('Backend login request failed, using local auth session:', err.message);
-      
-      let registeredUsers = [];
-      try {
-        registeredUsers = JSON.parse(localStorage.getItem('guardian_registered_users') || '[]');
-      } catch (e) {}
-
-      const found = registeredUsers.find(u => u.email.toLowerCase() === email.toLowerCase());
-      const userRole = roleNormalized || (found?.role) || (email.toLowerCase().includes('advocate') ? 'Advocate' : 'User');
-      const userName = found?.name || formatProperName(email);
-
-      const mockUser = {
-        id: found?.id || 101,
-        name: userName,
-        email: email,
-        phone: found?.phone || "+91 9876543210",
-        role: userRole,
-        region: found?.region || "Coimbatore",
-        costPreferences: found?.costPreferences || "50,000",
-        is_verified_Advocate: userRole === 'Advocate'
-      };
-      setStoredUser(mockUser);
-      return mockUser;
+      const serverMsg = err?.response?.data?.detail;
+      const status = err?.response?.status;
+      if (serverMsg) {
+        throw new Error(serverMsg);
+      }
+      if (status === 401) {
+        throw new Error('Invalid email/phone or password. Please create an account first.');
+      }
+      if (status === 503) {
+        throw new Error('Database service is temporarily unavailable. Please try again shortly.');
+      }
+      throw new Error(err?.message || 'Unable to sign in right now. Please try again.');
     }
   },
 
   register: async (userData) => {
     try {
       const response = await apiClient.post('/auth/register', userData);
-      if (response.data) {
+      if (response.data && (response.data.token || response.data.access_token)) {
         setStoredUser(response.data);
         return response.data;
       }
+      throw new Error('Registration did not succeed. Please try again.');
     } catch (err) {
-      console.warn('Backend register request failed, saving to local registry:', err.message);
-      const mockUser = {
-        id: Math.floor(Math.random() * 1000) + 100,
-        name: formatProperName(userData.name || userData.username),
-        email: userData.email,
-        phone: userData.phone,
-        role: userData.role || 'User',
-        region: userData.region || 'Chennai',
-        costPreferences: userData.costPreferences || "50,000",
-        is_verified_Advocate: userData.role === 'Advocate'
-      };
-
-      try {
-        const registeredUsers = JSON.parse(localStorage.getItem('guardian_registered_users') || '[]');
-        registeredUsers.push(mockUser);
-        localStorage.setItem('guardian_registered_users', JSON.stringify(registeredUsers));
-      } catch (e) {}
-
-      setStoredUser(mockUser);
-      return mockUser;
+      const serverMsg = err?.response?.data?.detail;
+      if (serverMsg) {
+        throw new Error(serverMsg);
+      }
+      if (err?.response?.status === 503) {
+        throw new Error('Database service is temporarily unavailable. Please try again shortly.');
+      }
+      throw new Error(err?.message || 'Registration failed. Please try again.');
     }
   },
 
