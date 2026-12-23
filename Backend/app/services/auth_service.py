@@ -24,10 +24,13 @@ class AuthService:
 
         try:
             existing_user = db.query(User).filter(func.lower(User.email) == email).first()
+            existing_adv = db.query(Advocate).filter(func.lower(Advocate.email) == email).first()
         except SQLAlchemyError:
             raise HTTPException(status_code=503, detail="Database service is temporarily unavailable. Please try again shortly.")
         if existing_user:
             raise HTTPException(status_code=400, detail="Email already registered")
+        if existing_adv:
+            raise HTTPException(status_code=400, detail="This email is already registered as an Advocate. Please use a different email for a User account.")
 
         hashed_pwd = hash_password(data.get("password", ""))
         user = User(
@@ -71,10 +74,13 @@ class AuthService:
             existing_adv = db.query(Advocate).filter(
                 (func.lower(Advocate.email) == email) | (Advocate.barcouncilno == barcouncilno)
             ).first()
+            existing_user = db.query(User).filter(func.lower(User.email) == email).first()
         except SQLAlchemyError:
             raise HTTPException(status_code=503, detail="Database service is temporarily unavailable. Please try again shortly.")
         if existing_adv:
             raise HTTPException(status_code=400, detail="Advocate email or Bar Council Number already registered")
+        if existing_user:
+            raise HTTPException(status_code=400, detail="This email is already registered as a User. Please use a different email for an Advocate account.")
 
         hashed_pwd = hash_password(data.get("password", ""))
         advocate = Advocate(
