@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
+import Navbar from '../components/Navbar';
 import {
   directMessageService,
   getStoredUser,
@@ -7,50 +8,13 @@ import {
   authService,
   formatProperName,
   getCanonicalEntityId,
-  makeDeterministicConvKey
+  makeDeterministicConvKey,
+  addChatMessageNotification
 } from '../services/api';
 
-const CANONICAL_CLIENTS = [
-  {
-    peer_id: 'user_udhayakumar',
-    peer_name: 'Udhayakumar',
-    peer_role: 'User',
-    peer_avatar: '/download.jpg',
-    last_message: 'I have the employment contract and termination letter ready for review.'
-  },
-  {
-    peer_id: 'user_vishnu_prasaath',
-    peer_name: 'Vishnu prasaath S',
-    peer_role: 'User',
-    peer_avatar: '/download.jpg',
-    last_message: 'I have filed the complaint on 1930 and have the transaction UTR number.'
-  },
-  {
-    peer_id: 'user_sriraam',
-    peer_name: 'Sriraam',
-    peer_role: 'User',
-    peer_avatar: '/download.jpg',
-    last_message: 'Thank you Sir, I will bring the rent receipts and handover checklist.'
-  },
-  {
-    peer_id: 'user_sethumadhavan',
-    peer_name: 'Sethumadhavan',
-    peer_role: 'User',
-    peer_avatar: '/download.jpg',
-    last_message: 'Surveyor map and encumbrance certificate are attached for your review.'
-  }
-];
-
-export const getCanonicalClientName = (rawName) => {
-  if (!rawName) return null;
-  const lower = String(rawName).toLowerCase().replace(/^adv\.\s*/i, '').replace(/^advocate\s*/i, '').trim();
-
-  if (lower.includes('udhay')) return "Udhayakumar";
-  if (lower.includes('vishnu') || lower.includes('prasaath')) return "Vishnu prasaath S";
-  if (lower.includes('sriraam') || lower.includes('sriram')) return "Sriraam";
-  if (lower.includes('sethu')) return "Sethumadhavan";
-
-  return null;
+const normalizePeerName = (name) => {
+  if (!name) return '';
+  return String(name).toLowerCase().replace(/^adv\.\s*/i, '').replace(/^advocate\s*/i, '').replace(/[^a-z0-9]/g, '');
 };
 
 const AdvocateChatPage = () => {
@@ -61,22 +25,7 @@ const AdvocateChatPage = () => {
   const userId = getCanonicalEntityId(user?.id || user?.email || user?.name || 'advocate_sriraam', 'Advocate');
   const userName = user?.name || (user?.email ? formatProperName(user.email) : 'Sriraam');
 
-  const defaultConversations = useMemo(() => {
-    return CANONICAL_CLIENTS.map((vic, idx) => ({
-      id: 1000 + idx,
-      conv_key: makeDeterministicConvKey(userId, vic.peer_id),
-      peer_id: vic.peer_id,
-      peer_name: vic.peer_name,
-      peer_role: vic.peer_role,
-      peer_avatar: vic.peer_avatar,
-      last_message: vic.last_message,
-      last_message_time: new Date().toISOString(),
-      last_time: 'Recent',
-      messages: []
-    }));
-  }, [userId]);
-
-  const [conversations, setConversations] = useState(defaultConversations);
+  const [conversations, setConversations] = useState([]);
   const [activeConvKey, setActiveConvKey] = useState(
     location.state?.selectPeerName ? makeDeterministicConvKey(userId, getCanonicalEntityId(location.state.selectPeerId || location.state.selectPeerName, 'User')) : null
   );
@@ -86,87 +35,74 @@ const AdvocateChatPage = () => {
 
   const chatBottomRef = useRef(null);
 
-  // Load conversations from backend
   useEffect(() => {
     const loadConversations = async () => {
       try {
-        const backendConvs = await directMessageService.getConversations(userId, userName, 'Advocate');
-        let combined = [...defaultConversations];
+        let backendConvs = await directMessageService.getConversations(userId, userName, 'Advocate');
+        let list = [];
 
-        if (Array.isArray(backendConvs) && backendConvs.length > 0) {
-          backendConvs.forEach(bConv => {
-            const canonical = getCanonicalClientName(bConv.peer_name || bConv.name || bConv.user_name);
-            if (!canonical) return;
-
-            const idx = combined.findIndex(c =>
-              c.conv_key === bConv.conv_key ||
-              getCanonicalClientName(c.peer_name) === canonical
-            );
-            const isCurrActive = bConv.conv_key === activeConvKey;
-            const unreadCount = isCurrActive ? 0 : (bConv.unread_count || 0);
-
-            if (idx !== -1) {
-              combined[idx] = {
-                ...combined[idx],
-                ...bConv,
-                peer_name: canonical,
-                unread_count: unreadCount,
-                last_message: bConv.last_message || combined[idx].last_message,
-                last_message_time: bConv.last_message_time || combined[idx].last_message_time,
-                last_time: bConv.last_message_time ? new Date(bConv.last_message_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : combined[idx].last_time
-              };
-            } else {
-              combined.unshift({ ...bConv, peer_name: canonical, unread_count: unreadCount });
-            }
-          });
-        }
-
-        // Passed peer from navigate state
         const passedPeerId = location.state?.selectPeerId;
         const passedPeerName = location.state?.selectPeerName;
         const passedPeerRole = location.state?.selectPeerRole || 'User';
         const passedPeerAvatar = location.state?.selectPeerAvatar || '/download.jpg';
 
-        if (passedPeerName) {
-          const canonicalPassed = getCanonicalClientName(passedPeerName);
-          if (canonicalPassed) {
-            const canonicalPeerId = getCanonicalEntityId(passedPeerId || passedPeerName, 'User');
-            const targetKey = makeDeterministicConvKey(userId, canonicalPeerId);
-            const match = combined.find(c => c.conv_key === targetKey || getCanonicalClientName(c.peer_name) === canonicalPassed);
+        let targetConvKey = null;
 
-            if (match) {
-              setActiveConvKey(match.conv_key);
-            } else {
-              const nowIso = new Date().toISOString();
-              const newChannel = {
-                id: Date.now(),
-                conv_key: targetKey,
-                peer_id: canonicalPeerId,
-                peer_name: canonicalPassed,
-                peer_role: passedPeerRole,
-                peer_avatar: passedPeerAvatar,
-                last_message: `Hello ${canonicalPassed}, I am your legal counsel. How can I assist you?`,
-                last_message_time: nowIso,
-                last_time: 'Just now',
-                unread_count: 0,
-                messages: []
-              };
-              combined = [newChannel, ...combined];
-              setActiveConvKey(targetKey);
-            }
+        if (passedPeerName) {
+          const canonicalPeerId = getCanonicalEntityId(passedPeerId || passedPeerName, 'User');
+          const connRes = await directMessageService.connectLawyer(
+            canonicalPeerId,
+            passedPeerName,
+            passedPeerRole,
+            userId,
+            userName,
+            'Advocate',
+            passedPeerAvatar
+          );
+          targetConvKey = connRes?.conversation?.conv_key;
+          backendConvs = await directMessageService.getConversations(userId, userName, 'Advocate');
+        }
+
+        if (Array.isArray(backendConvs)) {
+          list = backendConvs.map(bConv => {
+            const isCurrActive = targetConvKey ? (bConv.conv_key === targetConvKey) : (bConv.conv_key === activeConvKey);
+            const unreadCount = isCurrActive ? 0 : (bConv.unread_count || 0);
+            return {
+              ...bConv,
+              id: bConv.id || Date.now(),
+              peer_id: bConv.peer_id || `user_${bConv.user_id}`,
+              peer_name: bConv.peer_name || `Client #${bConv.user_id}`,
+              peer_role: bConv.peer_role || 'User',
+              peer_avatar: bConv.peer_avatar || '/download.jpg',
+              last_message: bConv.last_message || 'Conversation connected',
+              last_message_time: bConv.last_message_at || bConv.last_message_time || new Date().toISOString(),
+              last_time: bConv.last_message_at ? new Date(bConv.last_message_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Recent',
+              unread_count: unreadCount,
+              messages: []
+            };
+          });
+        }
+
+        if (passedPeerName) {
+          const targetNorm = normalizePeerName(passedPeerName);
+          const match = list.find(c => c.conv_key === targetConvKey || (targetNorm && normalizePeerName(c.peer_name) === targetNorm));
+          if (match) {
+            setActiveConvKey(match.conv_key);
+          } else if (targetConvKey) {
+            setActiveConvKey(targetConvKey);
           }
         }
 
-        setConversations(combined);
+        list.sort((a, b) => new Date(b.last_message_time || 0) - new Date(a.last_message_time || 0));
+        setConversations(list);
       } catch (err) {
-        console.warn('Using default conversations', err);
+        console.warn('Error loading conversations:', err);
       }
     };
 
     loadConversations();
-  }, [userId, userName, defaultConversations, location.state]);
+  }, [userId, userName, location.state]);
 
-  // Load active messages and mark as read
   useEffect(() => {
     if (!activeConvKey) return;
 
@@ -176,16 +112,12 @@ const AdvocateChatPage = () => {
         if (Array.isArray(msgs)) {
           setMessages(msgs);
         }
-        // Mark as read in backend
         await directMessageService.markAsRead(activeConvKey, userId);
-      } catch (err) {
-        // Fallback to local messages
-      }
+      } catch (err) {}
     };
     fetchMessages();
   }, [activeConvKey, userId]);
 
-  // Live polling: updates latest received messages and bumps freshest conversation to the top
   useEffect(() => {
     const pollTimer = setInterval(async () => {
       try {
@@ -195,12 +127,14 @@ const AdvocateChatPage = () => {
             let updated = [...prev];
             let changed = false;
             backendConvs.forEach(bConv => {
-              const canonical = getCanonicalClientName(bConv.peer_name || bConv.name || bConv.user_name);
-              if (!canonical) return;
+              const displayName = bConv.peer_name || bConv.name || formatProperName(bConv.user_name);
+              if (!displayName) return;
 
+              const norm = normalizePeerName(displayName);
               const idx = updated.findIndex(c =>
                 c.conv_key === bConv.conv_key ||
-                getCanonicalClientName(c.peer_name) === canonical
+                c.peer_id === bConv.peer_id ||
+                (norm && normalizePeerName(c.peer_name) === norm)
               );
               const isCurrActive = bConv.conv_key === activeConvKey;
               const unread = isCurrActive ? 0 : (bConv.unread_count || 0);
@@ -213,7 +147,7 @@ const AdvocateChatPage = () => {
                   updated[idx] = {
                     ...updated[idx],
                     ...bConv,
-                    peer_name: canonical,
+                    peer_name: displayName,
                     unread_count: unread,
                     last_message: bConv.last_message,
                     last_message_time: bConv.last_message_time || new Date().toISOString(),
@@ -222,7 +156,7 @@ const AdvocateChatPage = () => {
                   changed = true;
                 }
               } else {
-                updated.unshift({ ...bConv, peer_name: canonical, unread_count: unread });
+                updated.unshift({ ...bConv, peer_name: displayName, unread_count: unread });
                 changed = true;
               }
             });
@@ -241,20 +175,17 @@ const AdvocateChatPage = () => {
             });
           }
         }
-      } catch (e) {
-        // ignore background poll errors
-      }
+      } catch (e) {}
     }, 2000);
 
     return () => clearInterval(pollTimer);
   }, [userId, userName, activeConvKey]);
 
-  // Auto-scroll
   useEffect(() => {
     chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
-  const activeConv = conversations.find(c => c.conv_key === activeConvKey) || conversations[0];
+  const activeConv = activeConvKey ? conversations.find(c => c.conv_key === activeConvKey) : null;
 
   const handleSend = async () => {
     const text = inputText.trim();
@@ -281,7 +212,6 @@ const AdvocateChatPage = () => {
     setMessages(prev => [...prev, newMsg]);
     setInputText('');
 
-    // Bump to top immediately
     setConversations(prev => {
       const idx = prev.findIndex(c => c.conv_key === activeConvKey);
       if (idx !== -1) {
@@ -308,6 +238,16 @@ const AdvocateChatPage = () => {
         recipientName,
         text
       );
+
+      addChatMessageNotification({
+        recipientId: recipientId,
+        senderId: userId,
+        senderName: userName,
+        senderRole: 'Advocate',
+        senderAvatar: user?.image || '/download.jpg',
+        text: text,
+        convKey: activeConvKey
+      });
     } catch (e) {
       console.warn('Sync failed', e);
     }
@@ -336,18 +276,29 @@ const AdvocateChatPage = () => {
     return conversations.reduce((acc, c) => acc + (c.unread_count || 0), 0);
   }, [conversations]);
 
-  // Filter conversations with Search
   const filteredConversations = useMemo(() => {
-    // Sort by latest message time
     const sorted = [...conversations].sort((a, b) => {
       const tA = new Date(a.last_message_time || 0).getTime();
       const tB = new Date(b.last_message_time || 0).getTime();
       return tB - tA;
     });
 
-    if (!searchQuery.trim()) return sorted;
+    const uniqueConvs = [];
+    const seenKeys = new Set();
+    const seenNames = new Set();
+
+    sorted.forEach(c => {
+      const norm = normalizePeerName(c.peer_name);
+      if (!seenKeys.has(c.conv_key) && (!norm || !seenNames.has(norm))) {
+        seenKeys.add(c.conv_key);
+        if (norm) seenNames.add(norm);
+        uniqueConvs.push(c);
+      }
+    });
+
+    if (!searchQuery.trim()) return uniqueConvs;
     const query = searchQuery.toLowerCase();
-    return sorted.filter(c => {
+    return uniqueConvs.filter(c => {
       const name = (c.peer_name || '').toLowerCase();
       const lastMsg = (c.last_message || '').toLowerCase();
       return name.includes(query) || lastMsg.includes(query);
@@ -356,47 +307,10 @@ const AdvocateChatPage = () => {
 
   return (
     <div className="guardian-chat-body">
-      {/* Header Bar */}
-      <div className="guardian-chat-bar" id="bar">
-        <div className="guardian-chat-title" id="title">
-          <Link to="/home" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <img
-              src="/Guardian.png"
-              alt="Logo"
-              style={{ width: '34px', height: '34px', borderRadius: '50%', background: '#fff', padding: '2px', border: '1px solid #ffd180' }}
-              onError={(e) => { e.target.style.display = 'none'; }}
-            />
-            <h1 id="guardian">Guardian</h1>
-          </Link>
-        </div>
+      <Navbar role="Advocate" />
 
-        <div className="guardian-chat-options" id="options">
-          <Link to="/profile/advocate">
-            <h4>Profile</h4>
-          </Link>
-          <Link to="/victims">
-            <h4>Select Victim</h4>
-          </Link>
-          <Link to="/chat">
-            <h4>AI Assistant</h4>
-          </Link>
-          {totalUnreadCount > 0 && (
-            <div style={{ display: 'flex', alignItems: 'center', background: 'rgba(37, 211, 102, 0.18)', border: '1px solid #25D366', borderRadius: '15px', padding: '4px 12px', gap: '5px' }}>
-              <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#25D366', display: 'inline-block' }}></span>
-              <span style={{ fontSize: '11px', color: '#25D366', fontWeight: 'bold' }}>{totalUnreadCount} New</span>
-            </div>
-          )}
-          <a href="#logout" onClick={handleLogout}>
-            <h4>Logout</h4>
-          </a>
-        </div>
-      </div>
-
-      {/* Main Split Page */}
       <div className="guardian-chat-page" id="page">
-        {/* Left Column - Notifications / Contacts with WhatsApp Search */}
         <div className="guardian-chat-notify" id="notify">
-          {/* WhatsApp-Style Search Bar */}
           <div className="guardian-chat-search-container">
             <div className="guardian-chat-search-input-wrapper">
               <svg
@@ -433,7 +347,6 @@ const AdvocateChatPage = () => {
             </div>
           </div>
 
-          {/* Virtual Assistant Card */}
           <div
             className="guardian-chat-person"
             id="person"
@@ -456,17 +369,15 @@ const AdvocateChatPage = () => {
             </div>
           </div>
 
-          {/* Filtered Client / Victim Contacts (Sorted with latest received message on top) */}
           {filteredConversations.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '30px 16px', color: '#666', fontFamily: 'home-cred, Georgia, serif', fontSize: '13px' }}>
-              No chats found matching "{searchQuery}"
+            <div style={{ textAlign: 'center', padding: '30px 16px', color: '#888', fontFamily: 'Georgia, serif', fontSize: '13px', whiteSpace: 'pre-line' }}>
+              {searchQuery ? `No chats found matching "${searchQuery}"` : 'No active client chats yet.\nConnect with a client to start consultation.'}
             </div>
           ) : (
             filteredConversations.map((val) => {
               const isSelected = val.conv_key === activeConvKey;
               const hasUnread = !isSelected && (val.unread_count > 0);
 
-              // Derive the lastly received/sent message dynamically if currently active
               const lastMsgText = (isSelected && messages && messages.length > 0)
                 ? (messages[messages.length - 1].text || messages[messages.length - 1].receiver || messages[messages.length - 1].sender || val.last_message)
                 : (val.last_message || '+ New Messages');
@@ -531,7 +442,6 @@ const AdvocateChatPage = () => {
           )}
         </div>
 
-        {/* Right Column - Active Chat Conversation or Welcome Splash */}
         <div className="guardian-chat-convo" id="convo">
           {(!activeConvKey || !activeConv) ? (
             <div className="guardian-chat-welcome-container">
@@ -592,7 +502,6 @@ const AdvocateChatPage = () => {
             </div>
           ) : (
             <>
-              {/* WhatsApp-Style Header */}
               <div className="guardian-chat-convo-header">
                 <img
                   className="guardian-chat-convo-header-pfp"
@@ -611,8 +520,43 @@ const AdvocateChatPage = () => {
                 </div>
               </div>
 
-              {/* Exchanges Stream */}
               <div className="guardian-chat-exchanges" id="exchanges">
+                <div style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  margin: '8px auto 14px auto',
+                  padding: '8px 16px',
+                  backgroundColor: '#f6fbf6',
+                  border: '1px solid #c8e6c9',
+                  borderRadius: '14px',
+                  maxWidth: '460px',
+                  textAlign: 'center',
+                  boxShadow: '0 2px 6px rgba(46, 125, 50, 0.07)'
+                }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '2px' }}>
+                    <span style={{ fontSize: '14px' }}>🤝</span>
+                    <span style={{
+                      fontFamily: '"home-font", Cinzel, serif',
+                      fontSize: '12.5px',
+                      fontWeight: 700,
+                      color: '#1b5e20',
+                      letterSpacing: '0.3px'
+                    }}>
+                      You are connected to {activeConv?.peer_name}
+                    </span>
+                  </div>
+                  <p style={{
+                    margin: 0,
+                    fontFamily: '"home-cred", Georgia, serif',
+                    fontSize: '11px',
+                    color: '#4b6b4e'
+                  }}>
+                    Confidential 1-to-1 client consultation channel is active.
+                  </p>
+                </div>
+
                 {messages.map((msg, index) => {
                   const role = (msg.sender_role || '').toLowerCase();
                   const isMine = role === 'advocate' || msg.sender_id === userId;
@@ -637,7 +581,6 @@ const AdvocateChatPage = () => {
                 <div ref={chatBottomRef} />
               </div>
 
-              {/* Bottom Texting Input Bar */}
               <div className="guardian-chat-texting" id="texting">
                 <input
                   className="guardian-chat-messager"

@@ -10,7 +10,6 @@ export const apiClient = axios.create({
   timeout: 60000,
 });
 
-// Storage helpers
 export const getStoredUser = () => {
   try {
     const user = localStorage.getItem('guardian_user');
@@ -28,7 +27,6 @@ export const clearStoredUser = () => {
   localStorage.removeItem('guardian_user');
 };
 
-// Connection tracking helpers
 export const getConnectedPairs = () => {
   try {
     return JSON.parse(localStorage.getItem('guardian_connected_pairs') || '[]');
@@ -37,10 +35,35 @@ export const getConnectedPairs = () => {
   }
 };
 
+export const isEntityMatch = (id1, id2) => {
+  if (!id1 || !id2) return false;
+  const s1 = String(id1).toLowerCase().trim();
+  const s2 = String(id2).toLowerCase().trim();
+  if (s1 === s2) return true;
+  if (s1.endsWith(`_${s2}`) || s2.endsWith(`_${s1}`)) return true;
+
+  const can1 = getCanonicalEntityId(s1);
+  const can2 = getCanonicalEntityId(s2);
+  if (can1 === can2) return true;
+
+  const clean1 = s1.replace(/^(advocate|user|client|victim)_/i, '').replace(/[^a-z0-9]/g, '');
+  const clean2 = s2.replace(/^(advocate|user|client|victim)_/i, '').replace(/[^a-z0-9]/g, '');
+  if (clean1 && clean2 && (clean1 === clean2 || clean1.includes(clean2) || clean2.includes(clean1))) {
+    const isAdv1 = s1.includes('advocate');
+    const isAdv2 = s2.includes('advocate');
+    const isUsr1 = s1.includes('user') || s1.includes('victim') || s1.includes('client');
+    const isUsr2 = s2.includes('user') || s2.includes('victim') || s2.includes('client');
+    if ((isAdv1 && isAdv2) || (isUsr1 && isUsr2) || (!isAdv1 && !isAdv2 && !isUsr1 && !isUsr2)) {
+      return true;
+    }
+  }
+  return false;
+};
+
 export const isPairConnected = (myId, peerId) => {
   if (!myId || !peerId) return false;
-  const a = String(myId).toLowerCase().trim();
-  const b = String(peerId).toLowerCase().trim();
+  const a = getCanonicalEntityId(myId);
+  const b = getCanonicalEntityId(peerId);
   const pairKey = a < b ? `${a}__${b}` : `${b}__${a}`;
   const pairs = getConnectedPairs();
   return pairs.includes(pairKey);
@@ -48,52 +71,346 @@ export const isPairConnected = (myId, peerId) => {
 
 export const setPairConnected = (myId, peerId) => {
   if (!myId || !peerId) return;
-  const a = String(myId).toLowerCase().trim();
-  const b = String(peerId).toLowerCase().trim();
+  const a = getCanonicalEntityId(myId);
+  const b = getCanonicalEntityId(peerId);
   const pairKey = a < b ? `${a}__${b}` : `${b}__${a}`;
   const pairs = getConnectedPairs();
   if (!pairs.includes(pairKey)) {
     pairs.push(pairKey);
     localStorage.setItem('guardian_connected_pairs', JSON.stringify(pairs));
   }
+  removePairPending(myId, peerId);
+  window.dispatchEvent(new CustomEvent('guardian_notifications_updated'));
 };
 
-// Profile connection notification helpers
-export const getConnectionNotifications = (userId) => {
+export const removePairConnection = (myId, peerId) => {
+  if (!myId || !peerId) return;
+  const a = getCanonicalEntityId(myId);
+  const b = getCanonicalEntityId(peerId);
+  const pairKey = a < b ? `${a}__${b}` : `${b}__${a}`;
+  const pairs = getConnectedPairs().filter(k => k !== pairKey);
+  localStorage.setItem('guardian_connected_pairs', JSON.stringify(pairs));
+  window.dispatchEvent(new CustomEvent('guardian_notifications_updated'));
+};
+
+export const getPendingPairs = () => {
   try {
-    const all = JSON.parse(localStorage.getItem('guardian_connection_notifications') || '[]');
-    const key = String(userId).toLowerCase().trim();
-    return all.filter(n => String(n.recipientId).toLowerCase().trim() === key);
+    return JSON.parse(localStorage.getItem('guardian_pending_pairs') || '[]');
   } catch (e) {
     return [];
   }
 };
 
-export const addConnectionNotification = ({ recipientId, senderId, senderName, senderRole, senderAvatar }) => {
+export const isPairPending = (myId, peerId) => {
+  if (!myId || !peerId) return false;
+  const from = getCanonicalEntityId(myId);
+  const to = getCanonicalEntityId(peerId);
+  const key = `${from}__to__${to}`;
+  const pairs = getPendingPairs();
+  return pairs.includes(key);
+};
+
+export const setPairPending = (myId, peerId) => {
+  if (!myId || !peerId) return;
+  const from = getCanonicalEntityId(myId);
+  const to = getCanonicalEntityId(peerId);
+  const key = `${from}__to__${to}`;
+  const pairs = getPendingPairs();
+  if (!pairs.includes(key)) {
+    pairs.push(key);
+    localStorage.setItem('guardian_pending_pairs', JSON.stringify(pairs));
+  }
+};
+
+export const removePairPending = (myId, peerId) => {
+  if (!myId || !peerId) return;
+  const a = getCanonicalEntityId(myId);
+  const b = getCanonicalEntityId(peerId);
+  const pairs = getPendingPairs().filter(k => k !== `${a}__to__${b}` && k !== `${b}__to__${a}`);
+  localStorage.setItem('guardian_pending_pairs', JSON.stringify(pairs));
+};
+
+export const getConnectionStatus = (myId, peerId) => {
+  if (isPairConnected(myId, peerId)) return 'connected';
+  if (isPairPending(myId, peerId)) return 'pending';
+  try {
+    const all = JSON.parse(localStorage.getItem('guardian_connection_notifications') || '[]');
+    const isRej = all.some(n =>
+      isEntityMatch(n.recipientId, myId) &&
+      isEntityMatch(n.senderId, peerId) &&
+      n.type === 'connection_rejected'
+    );
+    if (isRej) return 'rejected';
+  } catch (e) {}
+  return 'none';
+};
+
+export const formatTimeAgo = (dateInput) => {
+  if (!dateInput) return 'Just now';
+  try {
+    const d = new Date(dateInput);
+    if (isNaN(d.getTime())) return 'Just now';
+    const now = new Date();
+    const diffSec = Math.floor((now.getTime() - d.getTime()) / 1000);
+    if (diffSec < 45) return 'Just now';
+    const diffMin = Math.floor(diffSec / 60);
+    if (diffMin < 60) return `${diffMin}m ago`;
+    const diffHours = Math.floor(diffMin / 60);
+    if (diffHours < 24) return `${diffHours}h ago`;
+    const diffDays = Math.floor(diffHours / 24);
+    if (diffDays === 1) return 'Yesterday';
+    if (diffDays < 7) return `${diffDays}d ago`;
+    return d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+  } catch (e) {
+    return 'Just now';
+  }
+};
+
+export const getConnectionNotifications = (userId) => {
+  try {
+    const all = JSON.parse(localStorage.getItem('guardian_connection_notifications') || '[]');
+    return all
+      .filter(n => isEntityMatch(n.recipientId, userId))
+      .map(n => {
+        const connected = isPairConnected(userId, n.senderId) || n.status === 'accepted';
+        return {
+          ...n,
+          status: connected ? 'accepted' : (n.status || 'pending'),
+          read: connected && n.type === 'connection_request' ? true : !!n.read
+        };
+      })
+      .sort((a, b) => new Date(b.timestamp || 0) - new Date(a.timestamp || 0));
+  } catch (e) {
+    return [];
+  }
+};
+
+export const addConnectionNotification = async ({ recipientId, senderId, senderName, senderRole, senderAvatar, senderHeadline }) => {
   try {
     const all = JSON.parse(localStorage.getItem('guardian_connection_notifications') || '[]');
     const recKey = String(recipientId).toLowerCase().trim();
     const sendKey = String(senderId).toLowerCase().trim();
     
-    // Check if unread notification already exists
-    const exists = all.find(n => String(n.recipientId).toLowerCase().trim() === recKey && String(n.senderId).toLowerCase().trim() === sendKey && !n.read);
+    setPairPending(senderId, recipientId);
+
+    const exists = all.find(n =>
+      String(n.recipientId).toLowerCase().trim() === recKey &&
+      String(n.senderId).toLowerCase().trim() === sendKey &&
+      n.status !== 'rejected' &&
+      n.type === 'connection_request'
+    );
+
+    const notifItem = {
+      id: 'notif_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+      type: 'connection_request',
+      recipientId: recipientId,
+      senderId: senderId,
+      senderName: senderName,
+      senderRole: senderRole || 'User',
+      senderAvatar: senderAvatar || '/download.jpg',
+      senderHeadline: senderHeadline || `${senderRole || 'User'} on Guardian Network`,
+      timestamp: new Date().toISOString(),
+      read: false,
+      status: 'pending'
+    };
+
     if (!exists) {
-      all.unshift({
-        id: 'notif_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
-        recipientId: recipientId,
-        senderId: senderId,
-        senderName: senderName,
-        senderRole: senderRole || 'User',
-        senderAvatar: senderAvatar || '/download.jpg',
-        timestamp: new Date().toISOString(),
-        read: false
-      });
+      all.unshift(notifItem);
       localStorage.setItem('guardian_connection_notifications', JSON.stringify(all));
-      window.dispatchEvent(new Event('guardian_notifications_updated'));
     }
+
+    // Try posting to backend API for WebSocket broadcast & in-memory sync
+    try {
+      await apiClient.post('/api/direct_messages/notify_connection', {
+        recipient_id: String(recipientId),
+        sender_id: String(senderId),
+        sender_name: senderName,
+        sender_role: senderRole,
+        sender_avatar: senderAvatar || '/download.jpg',
+        sender_headline: senderHeadline,
+        type: 'connection_request'
+      });
+    } catch (apiErr) {
+      // Backend offline fallback handled gracefully
+    }
+
+    window.dispatchEvent(new CustomEvent('guardian_notifications_updated'));
+    window.dispatchEvent(new CustomEvent('guardian_realtime_notification', { detail: notifItem }));
   } catch (e) {
     console.error('Error saving connection notification:', e);
   }
+};
+
+export const acceptConnectionNotification = async (notifId, recipientId, senderId, senderName, senderRole, recipientName, recipientRole, recipientAvatar) => {
+  try {
+    const all = JSON.parse(localStorage.getItem('guardian_connection_notifications') || '[]');
+    const rId = String(recipientId).toLowerCase().trim();
+    const sId = String(senderId).toLowerCase().trim();
+
+    const updated = all.map(n => {
+      const nRec = String(n.recipientId).toLowerCase().trim();
+      const nSend = String(n.senderId).toLowerCase().trim();
+      if (n.id === notifId || (nRec === rId && nSend === sId) || (nRec === sId && nSend === rId)) {
+        return { ...n, read: true, status: 'accepted' };
+      }
+      return n;
+    });
+
+    // Also add acceptance notification for the sender (so when sender logs in, they see "{recipientName} accepted your invitation")
+    const acceptanceItem = {
+      id: 'notif_acc_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+      type: 'connection_accepted',
+      recipientId: senderId,
+      senderId: recipientId,
+      senderName: recipientName || 'Guardian Legal Partner',
+      senderRole: recipientRole || 'Advocate',
+      senderAvatar: recipientAvatar || '/download.jpg',
+      senderHeadline: `${recipientRole || 'Advocate'} • Connected on Guardian`,
+      timestamp: new Date().toISOString(),
+      read: false,
+      status: 'accepted'
+    };
+    updated.unshift(acceptanceItem);
+
+    localStorage.setItem('guardian_connection_notifications', JSON.stringify(updated));
+
+    setPairConnected(recipientId, senderId);
+    removePairPending(recipientId, senderId);
+    removePairPending(senderId, recipientId);
+
+    // Call backend API
+    try {
+      await apiClient.post('/api/direct_messages/accept_connection', {
+        notif_id: notifId,
+        recipient_id: String(recipientId),
+        recipient_name: recipientName,
+        recipient_role: recipientRole,
+        recipient_avatar: recipientAvatar || '/download.jpg',
+        sender_id: String(senderId),
+        sender_name: senderName,
+        sender_role: senderRole
+      });
+    } catch (e) {
+      if (recipientRole?.toLowerCase() === 'advocate') {
+        await directMessageService.connectLawyer(
+          senderId,
+          senderName,
+          senderRole || 'User',
+          recipientId,
+          recipientName,
+          'Advocate',
+          recipientAvatar || '/download.jpg'
+        );
+      } else {
+        await directMessageService.connectLawyer(
+          recipientId,
+          recipientName,
+          'User',
+          senderId,
+          senderName,
+          senderRole || 'Advocate',
+          '/download.jpg'
+        );
+      }
+    }
+
+    window.dispatchEvent(new CustomEvent('guardian_notifications_updated'));
+    window.dispatchEvent(new CustomEvent('guardian_realtime_notification', { detail: acceptanceItem }));
+  } catch (e) {
+    console.error('Error accepting notification:', e);
+  }
+};
+
+export const getPendingNetworkInvitations = (userId) => {
+  try {
+    const all = JSON.parse(localStorage.getItem('guardian_connection_notifications') || '[]');
+    return all.filter(n =>
+      isEntityMatch(n.recipientId, userId) &&
+      n.type === 'connection_request' &&
+      n.status === 'pending' &&
+      !isPairConnected(userId, n.senderId)
+    ).sort((a, b) => new Date(b.timestamp || 0) - new Date(a.timestamp || 0));
+  } catch (e) {
+    return [];
+  }
+};
+
+export const rejectConnectionNotification = async (notifId, recipientId, senderId, recipientName, recipientRole, recipientAvatar) => {
+  try {
+    const all = JSON.parse(localStorage.getItem('guardian_connection_notifications') || '[]');
+    const rId = String(recipientId).toLowerCase().trim();
+    const sId = String(senderId).toLowerCase().trim();
+    const updated = all.map(n => {
+      const nRec = String(n.recipientId).toLowerCase().trim();
+      const nSend = String(n.senderId).toLowerCase().trim();
+      if (n.id === notifId || (nRec === rId && nSend === sId) || (nRec === sId && nSend === rId)) {
+        return { ...n, read: true, status: 'rejected' };
+      }
+      return n;
+    });
+
+    const rejectionItem = {
+      id: 'notif_rej_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+      type: 'connection_rejected',
+      recipientId: senderId,
+      senderId: recipientId,
+      senderName: recipientName || (recipientRole === 'Advocate' ? 'Advocate' : 'User'),
+      senderRole: recipientRole || 'Advocate',
+      senderAvatar: recipientAvatar || '/download.jpg',
+      senderHeadline: `${recipientName || (recipientRole === 'Advocate' ? 'Advocate' : 'User')} declined your connection request`,
+      timestamp: new Date().toISOString(),
+      read: false,
+      status: 'rejected'
+    };
+    updated.unshift(rejectionItem);
+
+    localStorage.setItem('guardian_connection_notifications', JSON.stringify(updated));
+
+    removePairConnection(recipientId, senderId);
+    removePairPending(recipientId, senderId);
+    removePairPending(senderId, recipientId);
+
+    try {
+      await apiClient.post('/api/direct_messages/reject_connection', {
+        notif_id: notifId,
+        recipient_id: String(recipientId),
+        recipient_name: recipientName,
+        recipient_role: recipientRole,
+        sender_id: String(senderId)
+      });
+    } catch (e) {}
+
+    window.dispatchEvent(new CustomEvent('guardian_notifications_updated'));
+    window.dispatchEvent(new CustomEvent('guardian_realtime_notification', { detail: rejectionItem }));
+  } catch (e) {
+    console.error('Error rejecting notification:', e);
+  }
+};
+
+export const addChatMessageNotification = ({ recipientId, senderId, senderName, senderRole, senderAvatar, text, convKey }) => {
+  try {
+    const all = JSON.parse(localStorage.getItem('guardian_connection_notifications') || '[]');
+    const notifItem = {
+      id: 'msg_notif_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+      type: 'chat_message',
+      recipientId: recipientId,
+      senderId: senderId,
+      senderName: senderName,
+      senderRole: senderRole || 'User',
+      senderAvatar: senderAvatar || '/download.jpg',
+      senderHeadline: text || 'New message',
+      text: text || '',
+      convKey: convKey,
+      timestamp: new Date().toISOString(),
+      read: false,
+      status: 'message'
+    };
+
+    all.unshift(notifItem);
+    localStorage.setItem('guardian_connection_notifications', JSON.stringify(all));
+    window.dispatchEvent(new CustomEvent('guardian_notifications_updated'));
+    window.dispatchEvent(new CustomEvent('guardian_realtime_notification', { detail: notifItem }));
+  } catch (e) {}
 };
 
 export const markConnectionNotificationRead = (notifId) => {
@@ -101,7 +418,10 @@ export const markConnectionNotificationRead = (notifId) => {
     const all = JSON.parse(localStorage.getItem('guardian_connection_notifications') || '[]');
     const updated = all.map(n => n.id === notifId ? { ...n, read: true } : n);
     localStorage.setItem('guardian_connection_notifications', JSON.stringify(updated));
-    window.dispatchEvent(new Event('guardian_notifications_updated'));
+    try {
+      apiClient.post('/api/direct_messages/notifications/mark_read', { notif_id: notifId });
+    } catch (e) {}
+    window.dispatchEvent(new CustomEvent('guardian_notifications_updated'));
   } catch (e) {}
 };
 
@@ -109,19 +429,113 @@ export const clearAllConnectionNotifications = (userId) => {
   try {
     const all = JSON.parse(localStorage.getItem('guardian_connection_notifications') || '[]');
     const key = String(userId).toLowerCase().trim();
-    const updated = all.map(n => String(n.recipientId).toLowerCase().trim() === key ? { ...n, read: true } : n);
+    const updated = all.map(n => {
+      const rec = String(n.recipientId || '').toLowerCase().trim();
+      if (rec === key || rec.endsWith(`_${key}`) || key.endsWith(`_${rec}`)) {
+        return { ...n, read: true };
+      }
+      return n;
+    });
     localStorage.setItem('guardian_connection_notifications', JSON.stringify(updated));
-    window.dispatchEvent(new Event('guardian_notifications_updated'));
+    try {
+      apiClient.post('/api/direct_messages/notifications/mark_read', { user_id: String(userId) });
+    } catch (e) {}
+    window.dispatchEvent(new CustomEvent('guardian_notifications_updated'));
   } catch (e) {}
 };
 
 export const hasUnreadConnectionNotifications = (userId) => {
   if (!userId) return false;
-  const notifs = getConnectionNotifications(userId);
-  return notifs.some(n => !n.read);
+  const pending = getPendingNetworkInvitations(userId);
+  return pending.length > 0;
 };
 
-// Initial Mock data
+export const getUnreadNotificationCount = (userId) => {
+  if (!userId) return 0;
+  const pending = getPendingNetworkInvitations(userId);
+  return pending.length;
+};
+
+let activeWebSocket = null;
+let reconnectTimer = null;
+
+export const initNotificationWebSocket = (clientEntityId) => {
+  if (!clientEntityId) return null;
+  if (activeWebSocket && activeWebSocket.readyState === WebSocket.OPEN) {
+    return activeWebSocket;
+  }
+
+  const cleanEntityId = String(clientEntityId).trim().toLowerCase();
+  let wsUrl = '';
+  if (API_BASE_URL) {
+    try {
+      const parsed = new URL(API_BASE_URL);
+      const wsProto = parsed.protocol === 'https:' ? 'wss:' : 'ws:';
+      wsUrl = `${wsProto}//${parsed.host}/ws/${cleanEntityId}`;
+    } catch (e) {
+      wsUrl = '';
+    }
+  }
+  if (!wsUrl) {
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+    const host = isLocal ? `${window.location.hostname}:8000` : window.location.host;
+    wsUrl = `${protocol}//${host}/ws/${cleanEntityId}`;
+  }
+
+  try {
+    const ws = new WebSocket(wsUrl);
+
+    ws.onopen = () => {
+      if (reconnectTimer) {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+      }
+    };
+
+    ws.onmessage = (event) => {
+      try {
+        const data = JSON.parse(event.data);
+        if (data.type === 'notification') {
+          const notif = data.notification;
+          if (notif) {
+            // Save to local storage if not present
+            const all = JSON.parse(localStorage.getItem('guardian_connection_notifications') || '[]');
+            const exists = all.find(n => n.id === notif.id);
+            if (!exists) {
+              all.unshift(notif);
+              localStorage.setItem('guardian_connection_notifications', JSON.stringify(all));
+            }
+            window.dispatchEvent(new CustomEvent('guardian_notifications_updated'));
+            window.dispatchEvent(new CustomEvent('guardian_realtime_notification', { detail: notif }));
+          }
+        } else if (data.type === 'chat_message' || data.text) {
+          const msg = data.message || data;
+          window.dispatchEvent(new CustomEvent('guardian_chat_message_received', { detail: msg }));
+          window.dispatchEvent(new CustomEvent('guardian_notifications_updated'));
+        }
+      } catch (err) {}
+    };
+
+    ws.onerror = () => {};
+
+    ws.onclose = () => {
+      activeWebSocket = null;
+      if (!reconnectTimer) {
+        reconnectTimer = setTimeout(() => {
+          reconnectTimer = null;
+          initNotificationWebSocket(clientEntityId);
+        }, 5000);
+      }
+    };
+
+    activeWebSocket = ws;
+    return ws;
+  } catch (err) {
+    return null;
+  }
+};
+
 export const INITIAL_ADVOCATES = [
   {
     id: 1,
@@ -246,15 +660,22 @@ export const INITIAL_VICTIMS = [
 
 export const getCanonicalEntityId = (raw, role = 'User') => {
   if (!raw) return role.toLowerCase() === 'advocate' ? 'advocate_vishnu_prasaath' : 'user_vishnu_prasaath';
-  const s = String(raw).toLowerCase().replace(/^adv\.\s*/i, '').replace(/^advocate\s*/i, '').replace(/^client\s*/i, '').replace(/^user\s*/i, '').trim();
-  const isAdv = String(role).toLowerCase() === 'advocate' || s.includes('advocate');
+  const rawStr = String(raw).trim();
+  const isAdv = String(role).toLowerCase() === 'advocate' || rawStr.toLowerCase().includes('advocate');
   const prefix = isAdv ? 'advocate' : 'user';
 
+  if (rawStr === '1' || rawStr === 'advocate_1' || rawStr === 'user_1') return `${prefix}_udhayakumar`;
+  if (rawStr === '2' || rawStr === 'advocate_2' || rawStr === 'user_2') return `${prefix}_vishnu_prasaath`;
+  if (rawStr === '3' || rawStr === 'advocate_3' || rawStr === 'user_3') return `${prefix}_sriraam`;
+  if (rawStr === '4' || rawStr === 'advocate_4' || rawStr === 'user_4') return `${prefix}_sethumadhavan`;
+
+  const s = rawStr.toLowerCase().replace(/^adv\.\s*/i, '').replace(/^advocate\s*/i, '').replace(/^client\s*/i, '').replace(/^user\s*/i, '').replace(/^victim\s*/i, '').trim();
   if (s.includes('vishnu') || s.includes('prasaath')) return `${prefix}_vishnu_prasaath`;
   if (s.includes('sriraam') || s.includes('sriram')) return `${prefix}_sriraam`;
   if (s.includes('sethu')) return `${prefix}_sethumadhavan`;
   if (s.includes('udhay')) return `${prefix}_udhayakumar`;
-  return `${prefix}_vishnu_prasaath`;
+  const sanitized = s.replace(/[^a-z0-9]/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '');
+  return `${prefix}_${sanitized || 'default'}`;
 };
 
 export const makeDeterministicConvKey = (id1, id2) => {
@@ -263,7 +684,6 @@ export const makeDeterministicConvKey = (id1, id2) => {
   return `conv_${a < b ? a : b}__${a < b ? b : a}`;
 };
 
-// Helper to format clean human-readable name from username or email
 export const formatProperName = (raw) => {
   if (!raw) return "Vishnu prasaath S";
   if (raw.includes(' ')) {
@@ -291,7 +711,6 @@ export const formatProperName = (raw) => {
   return emailPrefix.charAt(0).toUpperCase() + emailPrefix.slice(1);
 };
 
-// Authentication API
 export const authService = {
   login: async (email, password, requestedRole = '') => {
     const roleNormalized = requestedRole.toLowerCase() === 'advocate' ? 'Advocate' : (requestedRole.toLowerCase() === 'user' ? 'User' : '');
@@ -310,7 +729,6 @@ export const authService = {
     } catch (err) {
       console.warn('Backend login request failed, using local auth session:', err.message);
       
-      // Check if user was registered locally
       let registeredUsers = [];
       try {
         registeredUsers = JSON.parse(localStorage.getItem('guardian_registered_users') || '[]');
@@ -371,7 +789,6 @@ export const authService = {
   }
 };
 
-// Chatbot AI API (Guardian AI)
 export const chatService = {
   sendMessage: async (message, speed = 'Detailed', apiKey = '', history = []) => {
     try {
@@ -384,7 +801,6 @@ export const chatService = {
       return response.data;
     } catch (err) {
       console.warn('Backend chat API offline, returning intelligent local response:', err.message);
-      // Simulate response delay for realistic feel
       await new Promise(res => setTimeout(res, 600));
       return {
         response: generateLegalResponse(message)
@@ -401,12 +817,10 @@ export const chatService = {
   }
 };
 
-// Helper for realistic fallback legal responses
 function generateLegalResponse(query) {
   const raw = (query || "").trim().toLowerCase();
   const q = raw.replace(/^[^\w]+|[^\w]+$/g, '');
   
-  // Greetings & Well-being
   if (/^(hi|hello|hey|hai|heyy|hii|hiii|greetings|good\s+morning|good\s+evening|namaste|vanakkam|vanakam|howdy|yo|sup)\b/i.test(q) || q === "hi" || q === "hello" || q === "hey" || q === "hai") {
     return "Hello! I am **Guardian**, your AI Legal Assistant specializing in Indian Law. How are you doing today? How can I assist you with your legal questions or scenario?";
   }
@@ -423,12 +837,10 @@ function generateLegalResponse(query) {
     return "I am **Guardian**, an AI Legal Information Assistant specializing in Indian Law. I analyze legal scenarios under current laws (BNS, BNSS, BSA, IT Act, Consumer Protection Act), evaluate key legal elements, verified punishments, and practical procedural steps. How can I help you today?";
   }
 
-  // Non-legal queries
   if (!/(law|legal|section|sec|ipc|crpc|bns|court|police|fir|crime|fraud|scam|property|tenant|landlord|consumer|bail|arrest|complaint|cheque|salary|harassment|trespass|notice)/i.test(q)) {
     return "Haha, while I'd love to chat about other topics, I am **Guardian**, an AI assistant specifically dedicated to Indian Law and legal guidance! I can help you with anything related to legal rights, police procedures, IPC/BNS sections, cyber fraud, property disputes, and consumer issues. How can I assist you with a legal question today?";
   }
 
-  // Cyber Fraud
   if (q.includes('cyber') || q.includes('online') || q.includes('scam') || q.includes('telegram') || q.includes('otp')) {
     return `### Scenario Analysis
 The victim was approached online via messaging or phishing platforms, deceived into transferring money or sharing credentials, resulting in unauthorized financial loss.
@@ -451,13 +863,9 @@ The victim was approached online via messaging or phishing platforms, deceived i
 - **Step 4:** Compile all transaction receipts, UTRs, and chat logs as evidence under Section 63 BSA.
 
 ### Summary & Conclusion
-Cyber fraud triggers dual liability under the IT Act and Section 318(4) BNS. Immediate reporting within the golden hour maximizes chances of fund recovery.
-
----
-*Disclaimer: Educational legal information only, not professional legal advice.*`;
+Cyber fraud triggers dual liability under the IT Act and Section 318(4) BNS. Immediate reporting within the golden hour maximizes chances of fund recovery.`;
   }
 
-  // Tenancy Dispute
   if (q.includes('tenant') || q.includes('landlord') || q.includes('deposit') || q.includes('rent')) {
     return `### Scenario Analysis
 A tenant has peacefully vacated rented premises and handed over possession, but the landlord is arbitrarily retaining the security deposit or threatening unlawful eviction without court procedure.
@@ -480,13 +888,9 @@ A tenant has peacefully vacated rented premises and handed over possession, but 
 - **Step 4:** If landlord disconnects essential amenities, file an urgent interim restoration petition.
 
 ### Summary & Conclusion
-Landlords cannot legally withhold security deposits without itemized, documented repair damages. Statutory tribunals provide swift recovery mechanisms.
-
----
-*Disclaimer: Educational legal information only, not professional legal advice.*`;
+Landlords cannot legally withhold security deposits without itemized, documented repair damages. Statutory tribunals provide swift recovery mechanisms.`;
   }
 
-  // Land Encroachment
   if (q.includes('property') || q.includes('land') || q.includes('encroachment') || q.includes('trespass')) {
     return `### Scenario Analysis
 An unauthorized party has entered upon private titled land, altered boundary fences, or attempted illegal physical encroachment over immovable property.
@@ -509,13 +913,9 @@ An unauthorized party has entered upon private titled land, altered boundary fen
 - **Step 4:** File a Civil Suit for Permanent Injunction and Interim Restraining Order in Civil Court.
 
 ### Summary & Conclusion
-Land encroachment is both a civil violation and criminal trespass under Section 329 BNS. Combining revenue survey with a civil injunction provides complete protection.
-
----
-*Disclaimer: Educational legal information only, not professional legal advice.*`;
+Land encroachment is both a civil violation and criminal trespass under Section 329 BNS. Combining revenue survey with a civil injunction provides complete protection.`;
   }
 
-  // Police Arrest & FIR
   if (q.includes('fir') || q.includes('police') || q.includes('arrest') || q.includes('bail')) {
     return `### Scenario Analysis
 The scenario involves police inquiries, threat of warrantless arrest, or refusal by police to register an FIR for a cognizable crime.
@@ -539,13 +939,9 @@ The scenario involves police inquiries, threat of warrantless arrest, or refusal
 - **Step 4:** Approach the Magistrate under Section 175(3) BNSS for an investigation order.
 
 ### Summary & Conclusion
-Arrest powers are strictly governed by Section 35 BNSS and constitutional safeguards. Police cannot make arbitrary arrests without compliance with statutory notices.
-
----
-*Disclaimer: Educational legal information only, not professional legal advice.*`;
+Arrest powers are strictly governed by Section 35 BNSS and constitutional safeguards. Police cannot make arbitrary arrests without compliance with statutory notices.`;
   }
 
-  // Default Legal Query
   return `### Scenario Analysis
 The factual situation described involves rights and liabilities governed by Indian substantive and procedural enactments.
 
@@ -566,35 +962,113 @@ The factual situation described involves rights and liabilities governed by Indi
 - **Step 3:** File a petition before the competent court or administrative authority if unresolved.
 
 ### Summary & Conclusion
-Careful documentary proof and timely pre-litigation notices are key to resolving legal disputes under Indian law.
-
----
-*Disclaimer: Educational legal information only, not professional legal advice.*`;
+Careful documentary proof and timely pre-litigation notices are key to resolving legal disputes under Indian law.`;
 }
 
-// Advocates API
 export const advocateService = {
   getAll: async () => {
+    try {
+      const response = await apiClient.get('/api/v1/advocates');
+      if (Array.isArray(response.data) && response.data.length > 0) {
+        return response.data.map(adv => ({
+          id: adv.id,
+          entity_id: `advocate_${adv.id}`,
+          name: adv.name,
+          role: "Advocate",
+          image: adv.image || "/download.jpg",
+          region: adv.region,
+          cases: adv.case || adv.cases || "General Legal Practice",
+          categories: [adv.case ? (adv.case.toLowerCase().includes('criminal') ? 'Criminal' : 'Civil') : 'Civil'],
+          description: adv.description || "Advocate & Legal Practitioner",
+          barcouncilno: adv.barcouncilno,
+          phone: adv.phone,
+          email: adv.email
+        }));
+      }
+    } catch (e) {
+      console.warn('Backend advocates fetch failed, using fallback:', e.message);
+    }
     return INITIAL_ADVOCATES;
   },
   getById: async (id) => {
+    try {
+      const response = await apiClient.get(`/api/v1/advocates/${id}`);
+      if (response.data) {
+        const adv = response.data;
+        return {
+          id: adv.id,
+          entity_id: `advocate_${adv.id}`,
+          name: adv.name,
+          role: "Advocate",
+          image: adv.image || "/download.jpg",
+          region: adv.region,
+          cases: adv.case || adv.cases || "General Legal Practice",
+          categories: [adv.case ? (adv.case.toLowerCase().includes('criminal') ? 'Criminal' : 'Civil') : 'Civil'],
+          description: adv.description || "Advocate & Legal Practitioner",
+          barcouncilno: adv.barcouncilno,
+          phone: adv.phone,
+          email: adv.email
+        };
+      }
+    } catch (e) {}
     const adv = INITIAL_ADVOCATES.find(a => a.id === Number(id));
     return adv || INITIAL_ADVOCATES[0];
   }
 };
 
-// Victims / Users API
 export const victimService = {
   getAll: async () => {
+    try {
+      const response = await apiClient.get('/api/v1/victims');
+      if (Array.isArray(response.data) && response.data.length > 0) {
+        return response.data.map(vic => ({
+          id: vic.id,
+          entity_id: `user_${vic.id}`,
+          name: vic.name,
+          role: "Victim",
+          image: vic.image || "/download.jpg",
+          region: vic.region,
+          caseTitle: vic.costPreferences ? `Budget: ${vic.costPreferences}` : "Legal Assistance Request",
+          category: "Property",
+          categories: ["Property", "Employment"],
+          costPreference: vic.costPreferences || "Rs. 20,000",
+          description: `${vic.name} (${vic.region}) - Contact: ${vic.phone || vic.email}`,
+          phone: vic.phone,
+          email: vic.email
+        }));
+      }
+    } catch (e) {
+      console.warn('Backend victims fetch failed, using fallback:', e.message);
+    }
     return INITIAL_VICTIMS;
   },
   getById: async (id) => {
+    try {
+      const response = await apiClient.get(`/api/v1/victims/${id}`);
+      if (response.data) {
+        const vic = response.data;
+        return {
+          id: vic.id,
+          entity_id: `user_${vic.id}`,
+          name: vic.name,
+          role: "Victim",
+          image: vic.image || "/download.jpg",
+          region: vic.region,
+          caseTitle: vic.costPreferences ? `Budget: ${vic.costPreferences}` : "Legal Assistance Request",
+          category: "Property",
+          categories: ["Property"],
+          costPreference: vic.costPreferences || "Rs. 20,000",
+          description: `${vic.name} (${vic.region}) - Contact: ${vic.phone || vic.email}`,
+          phone: vic.phone,
+          email: vic.email
+        };
+      }
+    } catch (e) {}
     const vic = INITIAL_VICTIMS.find(v => v.id === Number(id));
     return vic || INITIAL_VICTIMS[0];
   }
 };
 
-// WhatsApp-Style 1-to-1 Direct Messaging & Private File Sharing API
 export const directMessageService = {
   connectLawyer: async (userId, userName, userRole, lawyerId, lawyerName, lawyerRole = 'Advocate', lawyerAvatar = '/download.jpg') => {
     try {

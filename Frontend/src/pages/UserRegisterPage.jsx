@@ -6,7 +6,7 @@ const UserRegisterPage = () => {
   const navigate = useNavigate();
 
   const [formData, setFormData] = useState({
-    username: '',
+    Name: '',
     region: '',
     email: '',
     phone: '',
@@ -168,7 +168,7 @@ const UserRegisterPage = () => {
               marginBottom: '5px',
               fontSize: '14px',
               fontWeight: 500
-            }}>Username</p>
+            }}>Name</p>
             <input
               type="text"
               name="username"

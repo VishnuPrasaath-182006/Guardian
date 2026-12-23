@@ -947,12 +947,22 @@ textarea {
   color: #ffd180;
 }
 
+.guardian-chat-body {
+  height: 100vh;
+  max-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  margin: 0;
+  padding: 0;
+}
+
 .guardian-chat-page {
   display: grid;
   grid-template-columns: 360px 1fr;
-  width: 100vw;
+  width: 100%;
   flex: 1;
-  height: calc(100vh - 65px);
+  height: calc(100vh - 46px);
   overflow: hidden;
 }
 
@@ -1005,29 +1015,33 @@ textarea {
 
 .guardian-chat-person {
   min-height: 76px;
-  background-image: linear-gradient(to right, #00000025, rgba(255, 255, 255, 0.95));
+  background-color: #ffffff;
+  background-image: none;
   display: flex;
   flex-direction: row;
   align-items: center;
   padding: 12px 16px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
   position: relative;
   text-decoration: none;
   color: inherit;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+  border-bottom: 1px solid #f0eae1;
+  border-left: 4px solid transparent;
   box-sizing: border-box;
   gap: 12px;
 }
 
 .guardian-chat-person:hover {
-  background-image: linear-gradient(to right, rgba(150, 97, 37, 0.3), rgb(255, 255, 255));
+  background-color: #faf6ef;
+  background-image: none;
 }
 
 .guardian-chat-person.active {
-  background-image: linear-gradient(to right, rgba(150, 97, 37, 0.42), rgb(255, 255, 255));
-  border-left: 5px solid #966125;
+  background-color: #f5ede0;
+  background-image: linear-gradient(to right, rgba(199, 131, 52, 0.16), #ffffff);
+  border-left: 4px solid #966125;
 }
 
 .guardian-chat-pfp {
@@ -1108,20 +1122,20 @@ textarea {
 
 /* WhatsApp-Style Number Notification Badge */
 .guardian-unread-badge {
-  min-width: 20px;
-  height: 20px;
-  padding: 0 6px;
-  border-radius: 10px;
-  background: #25D366;
-  background-image: linear-gradient(135deg, #25D366, #128C7E);
-  color: #ffffff;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 50%;
+  background: #f59e0b;
+  background-image: linear-gradient(135deg, #fbbf24, #d97706);
+  color: #1a1a1a;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 800;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 2px 6px rgba(37, 211, 102, 0.45);
+  box-shadow: 0 2px 6px rgba(245, 158, 11, 0.55);
   flex-shrink: 0;
   line-height: 1;
   letter-spacing: 0px;
@@ -1490,5 +1504,39 @@ textarea {
   transform: translateY(0);
 }
 
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
 
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
 
+@keyframes pulse {
+  0% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(255, 235, 59, 0.7);
+  }
+  70% {
+    transform: scale(1);
+    box-shadow: 0 0 0 8px rgba(255, 235, 59, 0);
+  }
+  100% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(255, 235, 59, 0);
+  }
+}

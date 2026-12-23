@@ -24,7 +24,8 @@ const SignInPage = () => {
 
     try {
       const user = await authService.login(email, password, roleParam || '');
-      if (roleParam === 'advocate' || user?.role === 'Advocate') {
+      const isAdv = String(roleParam || '').toLowerCase() === 'advocate' || String(user?.role || '').toLowerCase() === 'advocate';
+      if (isAdv) {
         navigate('/profile/advocate');
       } else {
         navigate('/profile/user');
@@ -49,7 +50,6 @@ const SignInPage = () => {
       overflow: 'hidden',
       boxSizing: 'border-box'
     }}>
-      {/* Centered Brand Header */}
       <div
         onClick={() => navigate('/')}
         style={{

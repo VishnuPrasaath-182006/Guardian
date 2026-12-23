@@ -15,14 +15,14 @@ const Navbar = ({ role }) => {
         setHasProfileNotif(false);
         return;
       }
-      const myEntityId = getCanonicalEntityId(user.id || user.email || user.name, currentRole);
+      const myEntityId = getCanonicalEntityId(user.name || user.email || user.id, currentRole);
       setHasProfileNotif(hasUnreadConnectionNotifications(myEntityId));
     };
 
     checkNotifs();
     window.addEventListener('guardian_notifications_updated', checkNotifs);
     window.addEventListener('storage', checkNotifs);
-    const timer = setInterval(checkNotifs, 3000);
+    const timer = setInterval(checkNotifs, 2000);
 
     return () => {
       window.removeEventListener('guardian_notifications_updated', checkNotifs);
@@ -45,9 +45,10 @@ const Navbar = ({ role }) => {
       alignItems: 'center',
       padding: '10px 40px',
       color: 'white',
-      boxShadow: '0px 0px 10px black',
+      boxShadow: '0px 2px 10px rgba(0,0,0,0.35)',
       position: 'relative',
-      zIndex: 10
+      zIndex: 10,
+      flexShrink: 0
     }}>
       <div id="title">
         <Link to="/home" style={{ color: 'white', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '12px' }}>

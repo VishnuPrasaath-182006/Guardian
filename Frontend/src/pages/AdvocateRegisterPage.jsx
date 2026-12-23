@@ -6,7 +6,7 @@ const AdvocateRegisterPage = () => {
   const navigate = useNavigate();
 
   const [formData, setFormData] = useState({
-    username: '',
+    Name: '',
     region: '',
     email: '',
     phone: '',
@@ -54,7 +54,7 @@ const AdvocateRegisterPage = () => {
         cases: formData.casePreferences,
         description: formData.description
       });
-      navigate('/advocates');
+      navigate('/profile/advocate');
     } catch (err) {
       setError('Registration error. Please try again.');
     } finally {
@@ -71,7 +71,6 @@ const AdvocateRegisterPage = () => {
       padding: '30px 20px',
       backgroundImage: 'linear-gradient(to right, #00000020, rgb(255, 255, 255))'
     }}>
-      {/* Centered Brand Header */}
       <div
         onClick={() => navigate('/')}
         style={{
@@ -172,7 +171,7 @@ const AdvocateRegisterPage = () => {
               marginBottom: '5px',
               fontSize: '14px',
               fontWeight: 500
-            }}>Username</p>
+            }}>Name</p>
             <input
               className="input-box"
               type="text"

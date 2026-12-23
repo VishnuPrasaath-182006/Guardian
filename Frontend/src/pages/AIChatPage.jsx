@@ -45,7 +45,12 @@ export const cleanBotMessageForDisplay = (text) => {
   cleaned = cleaned.replace(/(\|[^\n]+\|)\n([^\n|])/g, '$1\n\n$2');
   cleaned = cleaned.replace(/(\|[^\n]+\|)\n\s*\n(\|[^\n]+\|)/g, '$1\n$2');
 
-  // 5. Clean multiple spaces and multi-blank lines exceeding 2
+  // 5. Strip SECTION 9: CONFIDENCE AND VERIFICATION and trailing Disclaimer blocks
+  cleaned = cleaned.replace(/\n*#{1,6}\s*SECTION\s*9\s*:?\s*CONFIDENCE\s+AND\s+VERIFICATION[\s\S]*?(?=\n#{1,6}\s+|\n---|\n\*?Disclaimer:|$)/gi, '');
+  cleaned = cleaned.replace(/\n*(?:---\s*\n+)?\*?\s*Disclaimer\s*:[\s\S]*$/gi, '');
+  cleaned = cleaned.replace(/\n+---\s*$/g, '');
+
+  // 6. Clean multiple spaces and multi-blank lines exceeding 2
   cleaned = cleaned.replace(/[ \t]+/g, ' ');
   cleaned = cleaned.replace(/\n{3,}/g, '\n\n');
   return cleaned.trim();
@@ -85,7 +90,7 @@ const AIChatPage = () => {
       theme: 'light',
       speed: 'Detailed',
       apiKey: '',
-      showDisclaimer: true
+      showDisclaimer: false
     };
   });
 
@@ -852,16 +857,16 @@ const AIChatPage = () => {
                           </ReactMarkdown>
                         </div>
                       )}
-                      {!isUser && settings.showDisclaimer && (
+                      {!isUser && (
                         <div style={{
-                          marginTop: '12px',
-                          paddingTop: '8px',
-                          borderTop: '1px dashed rgba(199, 131, 52, 0.22)',
-                          fontSize: '11px',
+                          marginTop: '10px',
+                          paddingTop: '6px',
+                          borderTop: '1px dashed rgba(199, 131, 52, 0.18)',
+                          fontSize: '10.5px',
                           color: '#888',
                           fontStyle: 'italic'
                         }}>
-                          Disclaimer: This guidance is provided for informational and educational reference under Indian Law. Please consult a qualified advocate for formal court filings.
+                          Disclaimer: For general Indian law awareness only — please consult a qualified advocate for case-specific advice.
                         </div>
                       )}
                     </div>
@@ -990,11 +995,11 @@ const AIChatPage = () => {
             <p style={{
               textAlign: 'center',
               fontFamily: '"home-cred", serif',
-              fontSize: '11px',
+              fontSize: '10.5px',
               color: '#888',
               margin: '6px 0 0 0'
             }}>
-              Guardian AI can assist with statutes and case laws. Please verify critical filings with your assigned advocate.
+              Disclaimer: Guardian AI provides educational Indian law information only, not formal legal advice. Please verify critical filings with a qualified advocate.
             </p>
           </div>
         </main>

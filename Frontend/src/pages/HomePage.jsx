@@ -170,18 +170,9 @@ const HomePage = () => {
         backgroundImage: 'linear-gradient(to bottom right, #c78334, #7c5a04)',
         width: '100%',
         margin: '30px 0 0 0',
-        padding: '30px 0',
+        padding: '36px 0',
         boxSizing: 'border-box'
       }}>
-        {/* Top Full-Width Line */}
-        <div style={{
-          height: '2px',
-          backgroundColor: 'rgba(255, 255, 255, 0.8)',
-          width: '90%',
-          maxWidth: '1250px',
-          margin: '0 auto 30px auto'
-        }}></div>
-
         {/* Content Container */}
         <div style={{
           maxWidth: '1250px',
@@ -191,7 +182,7 @@ const HomePage = () => {
           flexDirection: 'row',
           justifyContent: 'space-between',
           alignItems: 'center',
-          gap: '50px',
+          gap: '40px',
           flexWrap: 'wrap',
           boxSizing: 'border-box'
         }}>
@@ -202,7 +193,7 @@ const HomePage = () => {
             flexDirection: 'column',
             gap: '12px',
             fontFamily: '"home-cred", Georgia, serif',
-            fontSize: '15px',
+            fontSize: '14.5px',
             lineHeight: 1.65,
             textAlign: 'justify'
           }}>
@@ -235,11 +226,11 @@ const HomePage = () => {
               src="/Justice2.png"
               alt="Justice Scales"
               style={{
-                height: '220px',
-                width: '220px',
+                height: '210px',
+                width: '210px',
                 borderRadius: '50%',
-                boxShadow: '0px 0px 15px rgba(0, 0, 0, 0.5)',
-                border: '5px solid #aa7b05',
+                boxShadow: '0px 0px 15px rgba(0, 0, 0, 0.45)',
+                border: '4px solid #ffffff',
                 objectFit: 'cover'
               }}
               onError={(e) => {
@@ -249,13 +240,13 @@ const HomePage = () => {
           </div>
         </div>
 
-        {/* Bottom Full-Width Line */}
+        {/* Separator Line between Content and Helpline */}
         <div style={{
           height: '2px',
           backgroundColor: 'rgba(255, 255, 255, 0.8)',
           width: '90%',
           maxWidth: '1250px',
-          margin: '30px auto 0 auto'
+          margin: '28px auto 0 auto'
         }}></div>
       </div>
 

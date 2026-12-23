@@ -5,43 +5,56 @@ const HelplineFooter = ({ wide = false, compact = false }) => {
     <footer style={{
       display: 'flex',
       flexDirection: 'column',
-      gap: compact ? '4px' : '8px',
+      gap: '5px',
       justifyContent: 'center',
       alignItems: 'center',
-      color: 'white',
-      backgroundImage: 'linear-gradient(to bottom right, #c78334, #7c5a04)',
+      color: '#ffffff',
+      backgroundImage: 'linear-gradient(to bottom right, #966125, #5a4102)',
       boxShadow: '0px -2px 10px rgba(0, 0, 0, 0.15)',
       fontFamily: '"home-cred", Georgia, serif',
-      padding: compact ? '10px 20px 12px 20px' : '18px 20px 22px 20px',
+      padding: compact ? '11px 24px 13px 24px' : '14px 28px 16px 28px',
       marginTop: 'auto',
       width: '100%',
-      boxSizing: 'border-box'
+      boxSizing: 'border-box',
+      flexShrink: 0
     }}>
       <h2 style={{
         fontFamily: '"home-font", "title", Cinzel, serif',
         margin: 0,
         padding: 0,
-        fontSize: compact ? '17px' : '20px',
-        letterSpacing: '1px'
+        fontSize: compact ? '15.5px' : '17px',
+        letterSpacing: '1.2px',
+        fontWeight: 700,
+        textTransform: 'uppercase',
+        color: '#ffffff'
       }}>
         For Queries Contact
       </h2>
-      <hr style={{
+      <div style={{
         width: '90%',
-        maxWidth: '1250px',
-        border: 'none',
-        backgroundColor: 'rgba(255, 255, 255, 0.8)',
+        maxWidth: wide ? '1250px' : '960px',
         height: '1.5px',
-        margin: compact ? '4px 0 6px 0' : '6px 0 8px 0'
+        backgroundColor: 'rgba(255, 255, 255, 0.65)',
+        margin: '3px 0 5px 0'
       }} />
-      <p style={{ margin: 0, fontWeight: 'bold', fontSize: compact ? '13px' : '14px' }}>
-        Phone Number: +91 98765 43210
-      </p>
-      <p style={{ margin: 0, fontWeight: 'bold', fontSize: compact ? '13px' : '14px' }}>
-        Mail Id: support@guardianlegal.in
-      </p>
+      <div style={{
+        display: 'flex',
+        gap: '28px',
+        alignItems: 'center',
+        justifyContent: 'center',
+        fontSize: compact ? '13px' : '13.5px',
+        fontWeight: 700,
+        color: '#ffffff',
+        flexWrap: 'wrap'
+      }}>
+        <span>Phone Number: +91 98765 43210</span>
+        <span style={{ opacity: 0.6 }}>|</span>
+        <span>Mail Id: support@guardianlegal.in</span>
+      </div>
     </footer>
   );
 };
 
 export default HelplineFooter;
+
+
