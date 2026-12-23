@@ -69,8 +69,8 @@ class AdvocateLogin(BaseModel):
 class AdvocateResponse(BaseModel):
     id: int
     name: str
-    region: District
-    email: EmailStr
+    region: str
+    email: str
     phone: str
     barcouncilno: str
     case: Optional[str] = None

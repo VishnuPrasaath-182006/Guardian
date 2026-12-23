@@ -955,105 +955,91 @@ Careful documentary proof and timely pre-litigation notices are key to resolving
 
 export const advocateService = {
   getAll: async () => {
-    try {
-      const response = await apiClient.get('/api/v1/advocates');
-      if (Array.isArray(response.data) && response.data.length > 0) {
-        return response.data.map(adv => ({
-          id: adv.id,
-          entity_id: `advocate_${adv.id}`,
-          name: adv.name,
-          role: "Advocate",
-          image: adv.image || "/download.jpg",
-          region: adv.region,
-          cases: adv.case || adv.cases || "General Legal Practice",
-          categories: [adv.case ? (adv.case.toLowerCase().includes('criminal') ? 'Criminal' : 'Civil') : 'Civil'],
-          description: adv.description || "Advocate & Legal Practitioner",
-          barcouncilno: adv.barcouncilno,
-          phone: adv.phone,
-          email: adv.email
-        }));
-      }
-    } catch (e) {
-      console.warn('Backend advocates fetch failed, using fallback:', e.message);
-    }
-    return INITIAL_ADVOCATES;
+    const response = await apiClient.get('/api/v1/advocates', {
+      params: { _t: Date.now() },
+      headers: { 'Cache-Control': 'no-cache' }
+    });
+    const list = Array.isArray(response.data) ? response.data : [];
+    return list.map(adv => ({
+      id: adv.id,
+      entity_id: `advocate_${adv.id}`,
+      name: adv.name,
+      role: "Advocate",
+      image: adv.image || "/download.jpg",
+      region: adv.region,
+      cases: adv.case || adv.cases || "General Legal Practice",
+      categories: [adv.case ? (adv.case.toLowerCase().includes('criminal') || adv.case.toLowerCase().includes('cyber') ? 'Criminal' : 'Civil') : 'Civil'],
+      description: adv.description || "Advocate & Legal Practitioner",
+      barcouncilno: adv.barcouncilno,
+      phone: adv.phone,
+      email: adv.email
+    }));
   },
   getById: async (id) => {
-    try {
-      const response = await apiClient.get(`/api/v1/advocates/${id}`);
-      if (response.data) {
-        const adv = response.data;
-        return {
-          id: adv.id,
-          entity_id: `advocate_${adv.id}`,
-          name: adv.name,
-          role: "Advocate",
-          image: adv.image || "/download.jpg",
-          region: adv.region,
-          cases: adv.case || adv.cases || "General Legal Practice",
-          categories: [adv.case ? (adv.case.toLowerCase().includes('criminal') ? 'Criminal' : 'Civil') : 'Civil'],
-          description: adv.description || "Advocate & Legal Practitioner",
-          barcouncilno: adv.barcouncilno,
-          phone: adv.phone,
-          email: adv.email
-        };
-      }
-    } catch (e) {}
-    const adv = INITIAL_ADVOCATES.find(a => a.id === Number(id));
-    return adv || INITIAL_ADVOCATES[0];
+    const response = await apiClient.get(`/api/v1/advocates/${id}`, {
+      params: { _t: Date.now() }
+    });
+    const adv = response.data;
+    return {
+      id: adv.id,
+      entity_id: `advocate_${adv.id}`,
+      name: adv.name,
+      role: "Advocate",
+      image: adv.image || "/download.jpg",
+      region: adv.region,
+      cases: adv.case || adv.cases || "General Legal Practice",
+      categories: [adv.case ? (adv.case.toLowerCase().includes('criminal') || adv.case.toLowerCase().includes('cyber') ? 'Criminal' : 'Civil') : 'Civil'],
+      description: adv.description || "Advocate & Legal Practitioner",
+      barcouncilno: adv.barcouncilno,
+      phone: adv.phone,
+      email: adv.email
+    };
   }
 };
 
 export const victimService = {
   getAll: async () => {
-    try {
-      const response = await apiClient.get('/api/v1/victims');
-      if (Array.isArray(response.data) && response.data.length > 0) {
-        return response.data.map(vic => ({
-          id: vic.id,
-          entity_id: `user_${vic.id}`,
-          name: vic.name,
-          role: "Victim",
-          image: vic.image || "/download.jpg",
-          region: vic.region,
-          caseTitle: vic.costPreferences ? `Budget: ${vic.costPreferences}` : "Legal Assistance Request",
-          category: "Property",
-          categories: ["Property", "Employment"],
-          costPreference: vic.costPreferences || "Rs. 20,000",
-          description: `${vic.name} (${vic.region}) - Contact: ${vic.phone || vic.email}`,
-          phone: vic.phone,
-          email: vic.email
-        }));
-      }
-    } catch (e) {
-      console.warn('Backend victims fetch failed, using fallback:', e.message);
-    }
-    return INITIAL_VICTIMS;
+    const response = await apiClient.get('/api/v1/victims', {
+      params: { _t: Date.now() },
+      headers: { 'Cache-Control': 'no-cache' }
+    });
+    const list = Array.isArray(response.data) ? response.data : [];
+    return list.map(vic => ({
+      id: vic.id,
+      entity_id: `user_${vic.id}`,
+      name: vic.name,
+      role: "Victim",
+      image: vic.image || "/download.jpg",
+      region: vic.region,
+      caseTitle: vic.costPreferences ? `Budget: ${vic.costPreferences}` : "Legal Assistance Request",
+      category: "Property",
+      categories: ["Property", "Employment", "Consumer"],
+      costPreference: vic.costPreferences || "Rs. 20,000",
+      description: `${vic.name} (${vic.region}) - Contact: ${vic.phone || vic.email}`,
+      phone: vic.phone,
+      email: vic.email
+    }));
   },
   getById: async (id) => {
-    try {
-      const response = await apiClient.get(`/api/v1/victims/${id}`);
-      if (response.data) {
-        const vic = response.data;
-        return {
-          id: vic.id,
-          entity_id: `user_${vic.id}`,
-          name: vic.name,
-          role: "Victim",
-          image: vic.image || "/download.jpg",
-          region: vic.region,
-          caseTitle: vic.costPreferences ? `Budget: ${vic.costPreferences}` : "Legal Assistance Request",
-          category: "Property",
-          categories: ["Property"],
-          costPreference: vic.costPreferences || "Rs. 20,000",
-          description: `${vic.name} (${vic.region}) - Contact: ${vic.phone || vic.email}`,
-          phone: vic.phone,
-          email: vic.email
-        };
-      }
-    } catch (e) {}
-    const vic = INITIAL_VICTIMS.find(v => v.id === Number(id));
-    return vic || INITIAL_VICTIMS[0];
+    const response = await apiClient.get(`/api/v1/victims/${id}`, {
+      params: { _t: Date.now() }
+    });
+    const vic = response.data;
+    return {
+      id: vic.id,
+      entity_id: `user_${vic.id}`,
+      name: vic.name,
+      role: "Victim",
+      image: vic.image || "/download.jpg",
+      region: vic.region,
+      caseTitle: vic.costPreferences ? `Budget: ${vic.costPreferences}` : "Legal Assistance Request",
+      category: "Property",
+      categories: ["Property"],
+      costPreference: vic.costPreferences || "Rs. 20,000",
+      description: `${vic.name} (${vic.region}) - Contact: ${vic.phone || vic.email}`,
+      phone: vic.phone,
+      email: vic.email
+    };
   }
 };
 

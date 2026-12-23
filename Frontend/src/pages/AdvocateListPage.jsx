@@ -17,21 +17,36 @@ const AdvocateListPage = () => {
 
   const [advocates, setAdvocates] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [filter, setFilter] = useState('ALL'); // 'ALL' | 'CIVIL' | 'CRIMINAL'
 
   useEffect(() => {
-    const fetchAdvocates = async () => {
+    let active = true;
+    const fetchAdvocates = async (isInitial = false) => {
       try {
         const data = await advocateService.getAll();
-        setAdvocates(data);
+        if (active) {
+          setAdvocates(data);
+          setError('');
+        }
       } catch (e) {
-        console.error('Error fetching advocates:', e);
+        if (active) {
+          setError(e?.response?.data?.detail || 'Unable to load registered advocates right now.');
+        }
       } finally {
-        setLoading(false);
+        if (active && isInitial) setLoading(false);
       }
     };
-    fetchAdvocates();
+    fetchAdvocates(true);
+    const interval = setInterval(() => fetchAdvocates(false), 15000);
+    const onFocus = () => fetchAdvocates(false);
+    window.addEventListener('focus', onFocus);
+    return () => {
+      active = false;
+      clearInterval(interval);
+      window.removeEventListener('focus', onFocus);
+    };
   }, []);
 
   const handleCardClick = (adv) => {
@@ -236,6 +251,10 @@ const AdvocateListPage = () => {
         {loading ? (
           <div style={{ textAlign: 'center', padding: '40px', fontSize: '16px', color: '#966125', margin: 'auto' }}>
             Loading advocates...
+          </div>
+        ) : error ? (
+          <div style={{ textAlign: 'center', padding: '40px', color: '#c62828', fontFamily: '"home-para", Cinzel, serif', fontSize: '14px', margin: 'auto' }}>
+            {error}
           </div>
         ) : filteredAdvocates.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '40px', color: '#666', fontFamily: '"home-para", Cinzel, serif', fontSize: '14px', margin: 'auto' }}>

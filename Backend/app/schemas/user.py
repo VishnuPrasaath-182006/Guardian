@@ -66,10 +66,11 @@ class UserLogin(BaseModel):
 class UserResponse(BaseModel):
     id:int
     name:str
-    region:District
-    email:EmailStr
+    region:str
+    email:str
     phone:str
     costPreferences:str
+    image:Optional[str] = "/download.jpg"
     is_active:bool=True
 
     model_config = ConfigDict(from_attributes=True)

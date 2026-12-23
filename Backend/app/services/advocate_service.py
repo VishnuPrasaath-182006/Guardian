@@ -1,5 +1,6 @@
 from typing import List, Optional, Dict, Any
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import SQLAlchemyError
 from fastapi import HTTPException
 from app.models.advocate_profile import Advocate
 
@@ -11,22 +12,28 @@ class AdvocateService:
         case: Optional[str] = None,
         search: Optional[str] = None
     ) -> List[Advocate]:
-        query = db.query(Advocate).filter(Advocate.is_active == True)
-        if region:
-            query = query.filter(Advocate.region.ilike(f"%{region}%"))
-        if case:
-            query = query.filter(Advocate.case.ilike(f"%{case}%"))
-        if search:
-            query = query.filter(
-                (Advocate.name.ilike(f"%{search}%")) |
-                (Advocate.case.ilike(f"%{search}%")) |
-                (Advocate.region.ilike(f"%{search}%")) |
-                (Advocate.description.ilike(f"%{search}%"))
-            )
-        return query.all()
+        try:
+            query = db.query(Advocate).filter(Advocate.is_active == True)
+            if region:
+                query = query.filter(Advocate.region.ilike(f"%{region}%"))
+            if case:
+                query = query.filter(Advocate.case.ilike(f"%{case}%"))
+            if search:
+                query = query.filter(
+                    (Advocate.name.ilike(f"%{search}%")) |
+                    (Advocate.case.ilike(f"%{search}%")) |
+                    (Advocate.region.ilike(f"%{search}%")) |
+                    (Advocate.description.ilike(f"%{search}%"))
+                )
+            return query.order_by(Advocate.created_at.desc(), Advocate.id.desc()).all()
+        except SQLAlchemyError:
+            raise HTTPException(status_code=503, detail="Database service is temporarily unavailable.")
 
     def get_by_id(self, db: Session, advocate_id: int) -> Advocate:
-        advocate = db.query(Advocate).filter(Advocate.id == advocate_id).first()
+        try:
+            advocate = db.query(Advocate).filter(Advocate.id == advocate_id).first()
+        except SQLAlchemyError:
+            raise HTTPException(status_code=503, detail="Database service is temporarily unavailable.")
         if not advocate:
             raise HTTPException(status_code=404, detail="Advocate not found")
         return advocate

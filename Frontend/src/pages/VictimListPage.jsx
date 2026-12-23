@@ -17,21 +17,36 @@ const VictimListPage = () => {
 
   const [victims, setVictims] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [filter, setFilter] = useState('ALL'); // 'ALL' | 'PROPERTY' | 'EMPLOYMENT' | 'CONSUMER'
 
   useEffect(() => {
-    const fetchVictims = async () => {
+    let active = true;
+    const fetchVictims = async (isInitial = false) => {
       try {
         const data = await victimService.getAll();
-        setVictims(data);
+        if (active) {
+          setVictims(data);
+          setError('');
+        }
       } catch (e) {
-        console.error('Error fetching victims:', e);
+        if (active) {
+          setError(e?.response?.data?.detail || 'Unable to load registered users right now.');
+        }
       } finally {
-        setLoading(false);
+        if (active && isInitial) setLoading(false);
       }
     };
-    fetchVictims();
+    fetchVictims(true);
+    const interval = setInterval(() => fetchVictims(false), 15000);
+    const onFocus = () => fetchVictims(false);
+    window.addEventListener('focus', onFocus);
+    return () => {
+      active = false;
+      clearInterval(interval);
+      window.removeEventListener('focus', onFocus);
+    };
   }, []);
 
   const handleCardClick = (vic) => {
@@ -264,6 +279,10 @@ const VictimListPage = () => {
         {loading ? (
           <div style={{ textAlign: 'center', padding: '40px', fontSize: '16px', color: '#966125', margin: 'auto' }}>
             Loading victims...
+          </div>
+        ) : error ? (
+          <div style={{ textAlign: 'center', padding: '40px', color: '#c62828', fontFamily: '"home-para", Cinzel, serif', fontSize: '14px', margin: 'auto' }}>
+            {error}
           </div>
         ) : filteredVictims.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '40px', color: '#666', fontFamily: '"home-para", Cinzel, serif', fontSize: '14px', margin: 'auto' }}>

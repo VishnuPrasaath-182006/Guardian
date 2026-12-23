@@ -1,6 +1,7 @@
 from typing import List, Optional, Dict, Any
 from fastapi import APIRouter, Depends, Query, HTTPException, Body
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import SQLAlchemyError
 from app.db.init_db import get_db
 from app.models.user import User
 from app.schemas.user import UserResponse
@@ -14,16 +15,19 @@ def get_users(
     search: Optional[str] = Query(None),
     db: Session = Depends(get_db)
 ):
-    query = db.query(User).filter(User.is_active == True)
-    if region:
-        query = query.filter(User.region.ilike(f"%{region}%"))
-    if search:
-        query = query.filter(
-            (User.name.ilike(f"%{search}%")) |
-            (User.region.ilike(f"%{search}%")) |
-            (User.costPreferences.ilike(f"%{search}%"))
-        )
-    return query.all()
+    try:
+        query = db.query(User).filter(User.is_active == True)
+        if region:
+            query = query.filter(User.region.ilike(f"%{region}%"))
+        if search:
+            query = query.filter(
+                (User.name.ilike(f"%{search}%")) |
+                (User.region.ilike(f"%{search}%")) |
+                (User.costPreferences.ilike(f"%{search}%"))
+            )
+        return query.order_by(User.created_at.desc(), User.id.desc()).all()
+    except SQLAlchemyError:
+        raise HTTPException(status_code=503, detail="Database service is temporarily unavailable.")
 
 @router.get("/{user_id}", response_model=UserResponse)
 def get_user(
